@@ -1,0 +1,22 @@
+{
+  "name": "mdmeter",
+  "version": "0.3.0",
+  "description": "Shows how much of a diff is markdown and how much is code.",
+  "type": "module",
+  "bin": {
+    "mdmeter": "bin/mdmeter.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "start": "node bin/mdmeter.ts"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "5.9"
+  }
+}
