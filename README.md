@@ -2,7 +2,7 @@
 
 Shows how much of a change is markdown and how much is code.
 
-Pipe a unified diff into it and get a stacked bar, a per-category table and the share of documentation in the added lines.
+Pipe a unified diff into it and get a stacked bar, a per-category table, the share of documentation in the added lines, and a warning when the change is too large to review comfortably.
 
 ```
 $ git diff main | mdmeter
@@ -33,8 +33,9 @@ docs share: 75.0%
 git diff | mdmeter [options]
 mdmeter [options] <file.diff>
 
---width <n>   width of the bar (default 40)
---no-color    plain output (NO_COLOR is honored too)
+--width <n>       width of the bar (default 40)
+--max-lines <n>   warn when more lines than this are added (default 400)
+--no-color        plain output (NO_COLOR is honored too)
 ```
 
 ## Development

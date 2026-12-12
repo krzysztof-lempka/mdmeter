@@ -32,6 +32,12 @@ test('rejects unknown options', () => {
   assert.equal(r.exitCode, 2);
 });
 
+test('--max-lines sets the large-change limit', () => {
+  const r = run(['--no-color', '--max-lines', '5'], stdin('mixed.diff'));
+  assert.match(r.stdout, /warning: large change: 8 added lines \(max 5\)/);
+  assert.equal(run(['--max-lines', '0'], stdin('mixed.diff')).exitCode, 2);
+});
+
 test('help', () => {
   assert.match(run(['--help'], stdin('mixed.diff')).stdout, /Usage/);
 });

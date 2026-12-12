@@ -1,13 +1,23 @@
-// Turns metrics into terminal output: a stacked bar, a per-category table and the docs share.
+// Turns metrics into terminal output: a stacked bar, a per-category table, the docs share and warnings.
 
 import type { Category, Metrics } from './metrics.ts';
 
 export interface RenderOptions {
   width: number;
   color: boolean;
+  /** Added lines above which the change is reported as large. */
+  maxLines: number;
 }
 
-type Color = 'blue' | 'magenta' | 'green' | 'gray' | 'yellow' | 'red';
+/** Derived figures the report shows, computed once from the metrics. */
+export interface Summary {
+  shares: Record<Category, number>;
+  docShare: number;
+  docShareColor: Color;
+  warnings: string[];
+}
+
+export type Color = 'blue' | 'magenta' | 'green' | 'gray' | 'yellow' | 'red';
 
 const ANSI: Record<Color | 'bold' | 'reset', string> = {
   blue: '\x1b[34m',
@@ -55,6 +65,15 @@ export function docShareColor(percent: number): Color {
   return DOC_SHARE_LEVELS.find((level) => percent <= level.upTo)!.color;
 }
 
+export function summarize(m: Metrics, opts: Pick<RenderOptions, 'maxLines'>): Summary {
+  const docs = docShare(m);
+  const warnings: string[] = [];
+  if (m.added > opts.maxLines) {
+    warnings.push(`large change: ${m.added} added lines (max ${opts.maxLines}), consider splitting it`);
+  }
+  return { shares: shares(m), docShare: docs, docShareColor: docShareColor(docs), warnings };
+}
+
 /** Splits `width` cells across categories, largest remainder first, so the bar is always full. */
 export function barCells(m: Metrics, width: number): Record<Category, number> {
   const cells = {} as Record<Category, number>;
@@ -90,7 +109,8 @@ export function renderReport(m: Metrics, opts: RenderOptions): string {
   lines.push(`[${bar}]`);
   lines.push('');
 
-  const pct = shares(m);
+  const summary = summarize(m, opts);
+  const pct = summary.shares;
   for (const c of ORDER) {
     const t = m.totals[c];
     if (t.added === 0 && t.removed === 0) continue;
@@ -99,8 +119,11 @@ export function renderReport(m: Metrics, opts: RenderOptions): string {
   }
   lines.push('');
 
-  const docs = docShare(m);
-  lines.push(`docs share: ${paint(docs.toFixed(1) + '%', docShareColor(docs))}`);
+  lines.push(`docs share: ${paint(summary.docShare.toFixed(1) + '%', summary.docShareColor)}`);
+
+  for (const warning of summary.warnings) {
+    lines.push(paint(`warning: ${warning}`, 'yellow'));
+  }
 
   return lines.join('\n') + '\n';
 }

@@ -15,9 +15,10 @@ export const USAGE = `Usage: git diff | mdmeter [options]
        mdmeter [options] <file.diff>
 
 Options:
-  --width <n>    Width of the bar in characters (default 40)
-  --no-color     Disable colors (also honors NO_COLOR)
-  -h, --help     Show this help
+  --width <n>      Width of the bar in characters (default 40)
+  --max-lines <n>  Warn when more lines than this are added (default 400)
+  --no-color       Disable colors (also honors NO_COLOR)
+  -h, --help       Show this help
 `;
 
 /** `readInput` gets the file name from the command line, or undefined for stdin. */
@@ -33,6 +34,7 @@ export function run(
       allowPositionals: true,
       options: {
         width: { type: 'string', default: '40' },
+        'max-lines': { type: 'string', default: '400' },
         color: { type: 'boolean', default: true },
         'no-color': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
@@ -50,8 +52,13 @@ export function run(
     return { stdout: '', stderr: '--width must be an integer between 10 and 200\n', exitCode: 2 };
   }
 
+  const maxLines = Number(values['max-lines']);
+  if (!Number.isInteger(maxLines) || maxLines < 1) {
+    return { stdout: '', stderr: '--max-lines must be a positive integer\n', exitCode: 2 };
+  }
+
   const color = values.color && !values['no-color'] && !env.NO_COLOR;
   if (positionals.length > 1) return { stdout: '', stderr: `expected at most one diff file\n\n${USAGE}`, exitCode: 2 };
   const metrics = computeMetrics(parseDiff(readInput(positionals[0])));
-  return { stdout: renderReport(metrics, { width, color }), stderr: '', exitCode: 0 };
+  return { stdout: renderReport(metrics, { width, color, maxLines }), stderr: '', exitCode: 0 };
 }

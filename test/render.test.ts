@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDiff } from '../src/diff.ts';
 import { computeMetrics } from '../src/metrics.ts';
-import { barCells, docShare, docShareColor, renderReport, shares } from '../src/render.ts';
+import { barCells, docShare, docShareColor, renderReport, shares, summarize } from '../src/render.ts';
 import { fixture } from './helpers.ts';
 
 const mixed = () => computeMetrics(parseDiff(fixture('mixed.diff')));
@@ -32,7 +32,7 @@ test('bar always fills the width', () => {
 });
 
 test('report without colors', () => {
-  const out = renderReport(mixed(), { width: 16, color: false });
+  const out = renderReport(mixed(), { width: 16, color: false, maxLines: 400 });
   assert.equal(
     out,
     [
@@ -52,10 +52,29 @@ test('report without colors', () => {
 });
 
 test('colors the docs share', () => {
-  const out = renderReport(mixed(), { width: 16, color: true });
+  const out = renderReport(mixed(), { width: 16, color: true, maxLines: 400 });
   assert.match(out, /docs share: \x1b\[31m75\.0%/);
 });
 
 test('empty diff', () => {
-  assert.equal(renderReport(computeMetrics([]), { width: 16, color: false }), 'mdmeter: empty diff\n');
+  assert.equal(renderReport(computeMetrics([]), { width: 16, color: false, maxLines: 400 }), 'mdmeter: empty diff\n');
+});
+
+test('summary of a small change has no warnings', () => {
+  const s = summarize(mixed(), { maxLines: 400 });
+  assert.equal(s.docShare, 75);
+  assert.equal(s.docShareColor, 'red');
+  assert.deepEqual(s.warnings, []);
+});
+
+test('warns about large changes', () => {
+  assert.deepEqual(summarize(mixed(), { maxLines: 8 }).warnings, []);
+  assert.deepEqual(summarize(mixed(), { maxLines: 7 }).warnings, [
+    'large change: 8 added lines (max 7), consider splitting it',
+  ]);
+});
+
+test('report lists warnings last', () => {
+  const out = renderReport(mixed(), { width: 16, color: false, maxLines: 5 });
+  assert.ok(out.endsWith('docs share: 75.0%\nwarning: large change: 8 added lines (max 5), consider splitting it\n'));
 });
