@@ -33,19 +33,20 @@ test('bar always fills the width', () => {
 
 test('report without colors', () => {
   const out = renderReport(mixed(), { width: 16, color: false, maxLines: 400 });
+  const rule = '─'.repeat(49);
   assert.equal(
     out,
     [
-      'mdmeter: 6 files, +8 -5',
+      'mdmeter  6 files · +8 -5',
+      rule,
+      '██████▓▓▓▓▓▓▒▒░░',
       '',
-      '[██████▓▓▓▓▓▓▒▒░░]',
-      '',
-      '  █ markdown       +3      -1   37.5%',
-      '  ▓ spec           +3      -0   37.5%',
-      '  ▒ code           +1      -3   12.5%',
-      '  ░ other          +1      -1   12.5%',
-      '',
-      'docs share: 75.0%',
+      '  █ markdown  █████░░░░░░░      +3     -1   37.5%',
+      '  ▓ spec      █████░░░░░░░      +3     -0   37.5%',
+      '  ▒ code      ██░░░░░░░░░░      +1     -3   12.5%',
+      '  ░ other     ██░░░░░░░░░░      +1     -1   12.5%',
+      rule,
+      'docs share  75.0%',
       '',
     ].join('\n'),
   );
@@ -53,7 +54,8 @@ test('report without colors', () => {
 
 test('colors the docs share', () => {
   const out = renderReport(mixed(), { width: 16, color: true, maxLines: 400 });
-  assert.match(out, /docs share: \x1b\[31m75\.0%/);
+  assert.match(out, /docs share.*75\.0%/);
+  assert.match(out, /\x1b\[38;2;248;113;113m75\.0%/);
 });
 
 test('empty diff', () => {
@@ -76,5 +78,5 @@ test('warns about large changes', () => {
 
 test('report lists warnings last', () => {
   const out = renderReport(mixed(), { width: 16, color: false, maxLines: 5 });
-  assert.ok(out.endsWith('docs share: 75.0%\nwarning: large change: 8 added lines (max 5), consider splitting it\n'));
+  assert.ok(out.endsWith('docs share  75.0%\n▲ large change: 8 added lines (max 5), consider splitting it\n'));
 });

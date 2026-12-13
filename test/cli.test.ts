@@ -8,7 +8,7 @@ const stdin = (name: string) => () => fixture(name);
 test('prints the report', () => {
   const r = run(['--no-color'], stdin('mixed.diff'));
   assert.equal(r.exitCode, 0);
-  assert.match(r.stdout, /docs share: 75\.0%/);
+  assert.match(r.stdout, /docs share\s+75\.0%/);
 });
 
 test('reads a diff file given as argument', () => {
@@ -34,7 +34,7 @@ test('rejects unknown options', () => {
 
 test('--max-lines sets the large-change limit', () => {
   const r = run(['--no-color', '--max-lines', '5'], stdin('mixed.diff'));
-  assert.match(r.stdout, /warning: large change: 8 added lines \(max 5\)/);
+  assert.match(r.stdout, /▲ large change: 8 added lines \(max 5\)/);
   assert.equal(run(['--max-lines', '0'], stdin('mixed.diff')).exitCode, 2);
 });
 

@@ -18,19 +18,24 @@ export interface Summary {
 }
 
 export type Color = 'blue' | 'magenta' | 'green' | 'gray' | 'yellow' | 'red';
+type Style = Color | 'muted' | 'dim' | 'bold';
 
-const ANSI: Record<Color | 'bold' | 'reset', string> = {
-  blue: '\x1b[34m',
-  magenta: '\x1b[35m',
-  green: '\x1b[32m',
-  gray: '\x1b[90m',
-  yellow: '\x1b[33m',
-  red: '\x1b[31m',
+// Muted TrueColor telemetry palette (avoids harsh 16-color primaries).
+const ANSI: Record<Style | 'reset', string> = {
+  blue: '\x1b[38;2;56;189;248m', // cyan-sky (markdown)
+  magenta: '\x1b[38;2;251;191;36m', // amber-gold (spec)
+  green: '\x1b[38;2;52;211;153m', // emerald (code, +added, low docs share)
+  gray: '\x1b[38;2;148;163;184m', // cool slate (other)
+  yellow: '\x1b[38;2;251;191;36m', // amber (medium docs share, warnings)
+  red: '\x1b[38;2;248;113;113m', // soft coral (-removed, high docs share)
+  muted: '\x1b[38;2;100;116;139m', // dim slate (rules, empty gauge track)
+  dim: '\x1b[2m',
   bold: '\x1b[1m',
   reset: '\x1b[0m',
 };
 
 const ORDER: Category[] = ['markdown', 'spec', 'code', 'other'];
+const MINI_BAR_WIDTH = 12;
 
 const SEGMENT: Record<Category, { char: string; color: Color }> = {
   markdown: { char: '█', color: 'blue' },
@@ -95,18 +100,24 @@ export function barCells(m: Metrics, width: number): Record<Category, number> {
 }
 
 export function renderReport(m: Metrics, opts: RenderOptions): string {
-  const paint = (text: string, color: Color | 'bold') =>
-    opts.color ? `${ANSI[color]}${text}${ANSI.reset}` : text;
+  const paint = (text: string, style: Style) =>
+    opts.color ? `${ANSI[style]}${text}${ANSI.reset}` : text;
 
   if (m.files.length === 0) return 'mdmeter: empty diff\n';
 
+  const ruleWidth = Math.max(opts.width, 49);
+  const rule = paint('─'.repeat(ruleWidth), 'muted');
+  const fileLabel = m.files.length === 1 ? '1 file' : `${m.files.length} files`;
+
   const lines: string[] = [];
-  lines.push(paint(`mdmeter: ${m.files.length} files, +${m.added} -${m.removed}`, 'bold'));
-  lines.push('');
+  lines.push(
+    `${paint('mdmeter', 'bold')}  ${paint(`${fileLabel} ·`, 'muted')} ${paint(`+${m.added}`, 'green')} ${paint(`-${m.removed}`, 'red')}`,
+  );
+  lines.push(rule);
 
   const cells = barCells(m, opts.width);
-  const bar = ORDER.map((c) => paint(SEGMENT[c].char.repeat(cells[c]), SEGMENT[c].color)).join('');
-  lines.push(`[${bar}]`);
+  const bar = ORDER.map((c) => paint((opts.color ? '█' : SEGMENT[c].char).repeat(cells[c]), SEGMENT[c].color)).join('');
+  lines.push(bar);
   lines.push('');
 
   const summary = summarize(m, opts);
@@ -114,18 +125,34 @@ export function renderReport(m: Metrics, opts: RenderOptions): string {
   for (const c of ORDER) {
     const t = m.totals[c];
     if (t.added === 0 && t.removed === 0) continue;
-    const label = paint(SEGMENT[c].char, SEGMENT[c].color) + ' ' + c.padEnd(9);
-    lines.push(`  ${label} ${('+' + t.added).padStart(7)} ${('-' + t.removed).padStart(7)} ${pct[c].toFixed(1).padStart(6)}%`);
+    const swatch = paint(opts.color ? '■' : SEGMENT[c].char, SEGMENT[c].color);
+    const gauge = renderMiniGauge(pct[c], t.added > 0, SEGMENT[c].color, paint);
+    const added = paint(('+' + t.added).padStart(6), t.added > 0 ? 'green' : 'muted');
+    const removed = paint(('-' + t.removed).padStart(6), t.removed > 0 ? 'red' : 'muted');
+    const share = `${pct[c].toFixed(1).padStart(5)}${paint('%', 'dim')}`;
+    lines.push(`  ${swatch} ${c.padEnd(9)} ${gauge}  ${added} ${removed}  ${share}`);
   }
-  lines.push('');
+  lines.push(rule);
 
-  lines.push(`docs share: ${paint(summary.docShare.toFixed(1) + '%', summary.docShareColor)}`);
+  const docPct = paint(`${summary.docShare.toFixed(1)}%`, summary.docShareColor);
+  lines.push(`${paint('docs share', 'dim')}  ${opts.color ? ANSI.bold : ''}${docPct}`);
 
   for (const warning of summary.warnings) {
-    lines.push(paint(`warning: ${warning}`, 'yellow'));
+    lines.push(paint(`▲ ${warning}`, 'yellow'));
   }
 
   return lines.join('\n') + '\n';
+}
+
+function renderMiniGauge(
+  percent: number,
+  hasAdded: boolean,
+  color: Color,
+  paint: (text: string, style: Style) => string,
+): string {
+  const filled = Math.min(MINI_BAR_WIDTH, Math.max(hasAdded ? 1 : 0, Math.round((percent / 100) * MINI_BAR_WIDTH)));
+  const empty = MINI_BAR_WIDTH - filled;
+  return paint('█'.repeat(filled), color) + paint('░'.repeat(empty), 'muted');
 }
 
 function round1(n: number): number {
